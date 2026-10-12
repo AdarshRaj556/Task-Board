@@ -26,10 +26,7 @@ projectRouter.get("/allMember/:projectId",userAuth, async (req:AuthRequest,res:R
         }
         const projectMember= await prisma.projectMember.findMany({
             where:{
-                projectId:projectId,
-                NOT:{
-                    userId:userId
-                }
+                projectId:projectId
             },
             include:{
                 user:{
@@ -38,6 +35,7 @@ projectRouter.get("/allMember/:projectId",userAuth, async (req:AuthRequest,res:R
                         firstName:true,
                         middleName:true,
                         lastName:true,
+                        avatarUrl:true,
                         id:true,  
                     }
                 }

@@ -7,6 +7,14 @@ const adminRouter=express.Router();
 import { AuthRequest } from "../types/authRequest";
 import { User } from "../../generated/prisma/client";
 import { ProjectRole } from "../../generated/prisma/enums";
+// Roles a project manager may hand out. GLOBAL_ADMIN is only ever given to a project's creator.
+const ASSIGNABLE_ROLES: ProjectRole[] = ["PROJECT_ADMIN", "MEMBER", "PROJECT_VIEWER"];
+function roleError(role: string, actor: User): string | null {
+    if (!ASSIGNABLE_ROLES.includes(role as ProjectRole)) return "Invalid role";
+    if (role === "PROJECT_ADMIN" && actor.role !== "ADMIN") return "Only a global admin can make a project admin";
+    return null;
+}
+
 adminRouter.post("/admin/createProject",userAuth,adminAuth,async (req:AuthRequest,res:Response)=>{
     try{
         const {name,description}=req.body;
@@ -64,6 +72,8 @@ adminRouter.post("/admin/project/addMember/:projectId/:role",userAuth,async (req
             message:"Forbidden"
         })
       }
+      const badRole = roleError(role, req.user!);
+      if (badRole) return res.status(400).json({ message: badRole });
       if (allEmails.length === 0) {
         return res.status(400).json({
           message: "Emails required"
@@ -79,6 +89,7 @@ adminRouter.post("/admin/project/addMember/:projectId/:role",userAuth,async (req
           message: "Some users not found"
         });
       }
+      let added = 0;
       for (const user of users) {
         try{
             await prisma.projectMember.create({
@@ -88,12 +99,14 @@ adminRouter.post("/admin/project/addMember/:projectId/:role",userAuth,async (req
                 role:role
             }
         });
+        added++;
         }catch(e){
-
+            // already a member: skip
         }
       }
       res.status(201).json({
-        message: "Members successfully added"
+        message: added === users.length ? "Members successfully added" : `${added} added, ${users.length - added} already in project`,
+        added
       });
     } catch (err: any) {
       res.status(500).json({
@@ -117,11 +130,16 @@ adminRouter.patch("/admin/assignRole/:projectId/:userId/:role",userAuth,async (r
                 }
             }
         })
-        if(toCheck===null|| toCheck.role==="MEMBER"|| toCheck.role==="PROJECT_VEIWER"){
+        if(toCheck===null|| toCheck.role==="MEMBER"|| toCheck.role==="PROJECT_VIEWER"){
             return res.status(403).json({
                 message:"Not Authorised"
             })
         }
+        const badRole = roleError(role, req.user!);
+        if (badRole) return res.status(400).json({ message: badRole });
+        const target = await prisma.projectMember.findUnique({ where: { userId_projectId: { userId, projectId } } });
+        if (!target) return res.status(404).json({ message: "Member not found" });
+        if (target.role === "GLOBAL_ADMIN") return res.status(403).json({ message: "The project owner's role cannot be changed" });
         const updateMember= await prisma.projectMember.update({
             where:{
                 userId_projectId:{

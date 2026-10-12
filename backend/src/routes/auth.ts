@@ -14,7 +14,7 @@ const authRouter=express.Router();
 authRouter.post("/signup", async (req:Request, res:Response) => {
     try {
         validateSignup(req);
-        const { firstName,middleName, lastName, password, email,avatarUrl,role} = req.body;
+        const { firstName,middleName, lastName, password, email,avatarUrl} = req.body;
         const passwordHash = await bcrypt.hash(password, 10);
         const finalAvatarUrl =
             avatarUrl && avatarUrl.trim() !== "" ? avatarUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(firstName)}`;
@@ -25,7 +25,6 @@ authRouter.post("/signup", async (req:Request, res:Response) => {
                 middleName,
                 lastName,
                 email:lowerEmail,
-                role,
                 password: passwordHash,
                 avatarUrl:finalAvatarUrl,
             }
@@ -68,8 +67,8 @@ authRouter.post("/login", async (req:Request, res:Response) => {
         where: { id: user.id },
         data: { refreshToken }
     });
-    res.cookie("token",token,{expires: new Date(Date.now()+ 60*15*1000)});
-    res.cookie("refreshToken", refreshToken, {httpOnly: true,expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)});
+    res.cookie("token",token,{httpOnly: true,sameSite: "lax",expires: new Date(Date.now()+ 60*15*1000)});
+    res.cookie("refreshToken", refreshToken, {httpOnly: true,sameSite: "lax",expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)});
     const safeUser=sanitizeUser(user);
     return res.status(200).json({
       message: "Login successful",

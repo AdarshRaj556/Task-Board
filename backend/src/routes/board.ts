@@ -2,13 +2,15 @@ import express from 'express'
 import { userAuth } from '../middlewares/userAuth';
 import { createBoard,addColumn,deleteColumn, renameColumn } from '../controllers/board.controller';
 import { projectAdminAuth } from '../middlewares/projectAdminAuth';
+import { projectScope } from '../middlewares/projectScope';
+import { projectMemberAuth } from '../middlewares/projectMemberAuth';
 import { AuthRequest } from '../types/authRequest';
 import { Response } from 'express';
 import { prisma } from '../prisma';
 const boardRouter= express.Router();
 
 
-boardRouter.get("/boards/:projectId", userAuth, async (req: AuthRequest, res: Response) => {
+boardRouter.get("/boards/:projectId", userAuth, projectMemberAuth, async (req: AuthRequest, res: Response) => {
     try {
         const boards = await prisma.board.findMany({
             where: { projectId: req.params.projectId as string },
@@ -20,10 +22,10 @@ boardRouter.get("/boards/:projectId", userAuth, async (req: AuthRequest, res: Re
     }
 });
 
-boardRouter.get("/:projectId/:boardId", userAuth, async (req: AuthRequest, res: Response) => {
+boardRouter.get("/:projectId/:boardId", userAuth, projectMemberAuth, async (req: AuthRequest, res: Response) => {
     try {
         const board = await prisma.board.findUnique({
-            where: { id: req.params.boardId as string },
+            where: { id: req.params.boardId as string, projectId: req.params.projectId as string },
             include: {
                 columns: {
                     orderBy: { order: 'asc' },
@@ -48,10 +50,10 @@ boardRouter.get("/:projectId/:boardId", userAuth, async (req: AuthRequest, res: 
 
 boardRouter.post("/createBoard/:projectId",userAuth, projectAdminAuth,createBoard)
 
-boardRouter.post("/column/:projectId/:boardId",userAuth,projectAdminAuth,addColumn);
+boardRouter.post("/column/:projectId/:boardId",userAuth,projectAdminAuth,projectScope,addColumn);
 
-boardRouter.patch("/column/:projectId/:columnId",userAuth,projectAdminAuth,renameColumn)
+boardRouter.patch("/column/:projectId/:columnId",userAuth,projectAdminAuth,projectScope,renameColumn)
 
-boardRouter.delete("/column/:projectId/:boardId/:columnId",userAuth,projectAdminAuth,deleteColumn)
+boardRouter.delete("/column/:projectId/:boardId/:columnId",userAuth,projectAdminAuth,projectScope,deleteColumn)
 
 export {boardRouter}

@@ -1,14 +1,17 @@
 import express from 'express'
 import { userAuth } from '../middlewares/userAuth';
-import { projectMemberAuth } from '../middlewares/projectMemberAuth';
+import { projectMemberAuth, projectWriterAuth } from '../middlewares/projectMemberAuth';
+import { projectScope } from '../middlewares/projectScope';
 import { postComment } from '../controllers/comment.controller';
 import { AuthRequest } from '../types/authRequest';
 import { Response } from 'express';
 import { prisma } from '../prisma';
+import { AuditType } from '../../generated/prisma/enums';
+const strip = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
 const commentRouter = express.Router({ mergeParams: true });
 
-commentRouter.get("/:boardId/:issueId/comments", userAuth, projectMemberAuth, async (req: AuthRequest, res: Response) => {
+commentRouter.get("/:boardId/:issueId/comments", userAuth, projectMemberAuth, projectScope, async (req: AuthRequest, res: Response) => {
     try {
         const comments = await prisma.comment.findMany({
             where: { issueId: req.params.issueId as string },
@@ -23,9 +26,9 @@ commentRouter.get("/:boardId/:issueId/comments", userAuth, projectMemberAuth, as
     }
 });
 
-commentRouter.post("/:boardId/:issueId/comments", userAuth, projectMemberAuth, postComment);
+commentRouter.post("/:boardId/:issueId/comments", userAuth, projectWriterAuth, projectScope, postComment);
 
-commentRouter.patch("/:boardId/:issueId/:commentId", userAuth, projectMemberAuth, async (req: AuthRequest, res: Response) => {
+commentRouter.patch("/:boardId/:issueId/:commentId", userAuth, projectWriterAuth, projectScope, async (req: AuthRequest, res: Response) => {
     try {
         const { commentId } = req.params;
         const { comment } = req.body;
@@ -40,13 +43,14 @@ commentRouter.patch("/:boardId/:issueId/:commentId", userAuth, projectMemberAuth
             data: { comment: comment.trim() },
             include: { user: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } } }
         });
+        await prisma.auditLog.create({ data: { issueId: existing.issueId, oldValue: strip(existing.comment), newValue: strip(updated.comment), type: AuditType.COMMENT_EDITED } });
         return res.status(200).json({ data: updated });
     } catch (err) {
         return res.status(500).json({ message: "Internal Server Error" });
     }
 });
 
-commentRouter.delete("/:boardId/:issueId/:commentId", userAuth, projectMemberAuth, async (req: AuthRequest, res: Response) => {
+commentRouter.delete("/:boardId/:issueId/:commentId", userAuth, projectWriterAuth, projectScope, async (req: AuthRequest, res: Response) => {
     try {
         const { commentId } = req.params;
         const existing = await prisma.comment.findUnique({ where: { id: commentId as string } });
@@ -54,6 +58,7 @@ commentRouter.delete("/:boardId/:issueId/:commentId", userAuth, projectMemberAut
         if (existing.userId !== req.user!.id) return res.status(403).json({ message: "Can only delete your own comments" });
 
         await prisma.comment.delete({ where: { id: commentId as string } });
+        await prisma.auditLog.create({ data: { issueId: existing.issueId, oldValue: strip(existing.comment), newValue: "", type: AuditType.COMMENT_DELETED } });
         return res.status(200).json({ message: "Comment deleted" });
     } catch (err) {
         return res.status(500).json({ message: "Internal Server Error" });

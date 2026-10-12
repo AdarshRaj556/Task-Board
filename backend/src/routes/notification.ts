@@ -44,8 +44,8 @@ notificationRouter.patch("/read-all", userAuth, async (req: AuthRequest, res: Re
 
 notificationRouter.patch("/:id/read", userAuth, async (req: AuthRequest, res: Response) => {
     try {
-        await prisma.notification.update({
-            where: { id: req.params.id as string },
+        await prisma.notification.updateMany({
+            where: { id: req.params.id as string, userId: req.user!.id },
             data: { isRead: true }
         });
         return res.status(200).json({ message: "Marked as read" });

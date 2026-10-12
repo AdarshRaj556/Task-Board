@@ -16,11 +16,11 @@ const projectAdminAuth = async (req: AuthRequest,res: Response,next: NextFunctio
       },
     });
 
-    if (member?.role ==="PROJECT_ADMIN") {
+    if (member?.role === "PROJECT_ADMIN" || member?.role === "GLOBAL_ADMIN") {
       return next();
     }
     return res.status(403).json({
-        message: "Access denied. Project Admin  only.",
+        message: "Access denied. Project admin only.",
       });
   } catch (error) {
     return res.status(500).json({

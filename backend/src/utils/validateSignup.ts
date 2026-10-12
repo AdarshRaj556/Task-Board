@@ -32,8 +32,8 @@ export function isStrongPassword(password: string): boolean {
 
 const validateSignup=(req:Request)=>{
     const {firstName ,email,password}=req.body;
-    if (firstName.length<=2){
-        throw new Error("low length of first name");
+    if (typeof firstName !== "string" || firstName.trim().length<2){
+        throw new Error("First name must be at least 2 characters");
     }
     if (!validateEmail(email)){
         throw new Error("not valid email");
