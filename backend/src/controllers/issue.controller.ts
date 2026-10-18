@@ -5,16 +5,19 @@ import { IssueType ,PriorityType} from "../../generated/prisma/enums";
 import { User } from "../../generated/prisma/client";
 export const addIssue= async (req:AuthRequest,res:Response)=>{
     try{
+        if (typeof req.body.title !== "string" || !req.body.title.trim()) {
+            return res.status(400).json({ message: "Title is required" });
+        }
         const issue= await addIssueService(
             req.params.boardId as string,
             req.body.title as string,
-            req.body.description as string,
+            (req.body.description ?? "") as string,
             req.body?.storyId || null,
             req.user!.id as string,
             req.params.columnId as string,
             (req.body.type as IssueType) || IssueType.TASK,
             (req.body.priority as PriorityType) || PriorityType.MEDIUM,
-            req.body?.dueDate as Date,     
+            req.body?.dueDate ? new Date(req.body.dueDate) : null,     
         )
         return res.status(201).json({
             message: "Issue Created Successfully",
@@ -44,8 +47,8 @@ export const changeColumn= async (req:AuthRequest,res:Response)=>{
             data:changeColumn
         })
     }catch(err: any){
-        const isWip = err.message?.includes("WIP limit");
-        return res.status(isWip ? 400 : 500).json({
+        // everything the service throws here is caused by the request (wrong ids, full column)
+        return res.status(400).json({
             message: err.message || "Internal Server Error"
         })
     }
@@ -63,9 +66,9 @@ export const assignIssue= async (req:AuthRequest,res:Response)=>{
             message:"User assigned Successfully",
             data:assignIssue
         })
-    }catch(err){
-        return res.status(500).json({
-            message:"Internal Server Error"
+    }catch(err: any){
+        return res.status(400).json({
+            message: err.message || "Could not assign issue"
         })
     }
 }
@@ -73,6 +76,12 @@ export const assignIssue= async (req:AuthRequest,res:Response)=>{
 export const editIssue = async (req: AuthRequest, res: Response) => {
     try {
         const { title, description, priority, dueDate } = req.body;
+        if (title !== undefined && !String(title).trim()) {
+            return res.status(400).json({ message: "Title cannot be empty" });
+        }
+        if (priority !== undefined && !Object.values(PriorityType).includes(priority)) {
+            return res.status(400).json({ message: "Invalid priority" });
+        }
         const issue = await editIssueService(req.params.issueId as string, {
             ...(title !== undefined && { title }),
             ...(description !== undefined && { description }),

@@ -15,8 +15,8 @@ export const postComment = async (req:AuthRequest,res:Response)=>{
         })
     }catch(err:any){
         console.error("postComment error:", err);
-        return res.status(500).json({
-            message: err?.message || "Internal Server Error"
+        return res.status(400).json({
+            message: err?.message || "Could not post comment"
         });
     }
 }

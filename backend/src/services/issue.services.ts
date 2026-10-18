@@ -4,6 +4,17 @@ import { User } from "../../generated/prisma/client";
 import { prisma } from "../prisma";
 import { auditLog } from "../utils/auditLog";
 import { isProjectMember, makeUsername } from "../utils/miscellaneous";
+import { Prisma } from "../../generated/prisma/client";
+
+// Lock the given columns until the transaction ends, so two requests can't
+// read the same issue count / order number and then both write.
+// Ids are sorted so two transactions always lock in the same order (no deadlock).
+async function lockColumns(tx: Prisma.TransactionClient, ids: string[]) {
+    const sorted = [...new Set(ids)].sort();
+    for (const id of sorted) {
+        await tx.$queryRaw`SELECT id FROM "Column" WHERE id = ${id} FOR UPDATE`;
+    }
+}
 
 
 export const addIssueService = async (boardId:string,title: string,description: string,
@@ -14,26 +25,26 @@ export const addIssueService = async (boardId:string,title: string,description: 
                 throw new Error("Inside story task and bug are the only issuetype");
             }
         }
-        const lastIssue= await prisma.issue.findFirst({
-            where:{
-                columnId,
-            },
-            orderBy:{order:"desc"}
-        })
-        const newOrder= lastIssue ? lastIssue.order+1:1;
-        const issue = await prisma.issue.create({
-            data: {
-                boardId,
-                title,
-                description,
-                order:newOrder,
-                reporterId: userId,
-                columnId,
-                dueDate,
-                type: issueType,
-                priority,
-                ...(storyId && { storyId })
-            }
+        const issue = await prisma.$transaction(async (tx) => {
+            await lockColumns(tx, [columnId]);
+            const lastIssue = await tx.issue.findFirst({
+                where: { columnId },
+                orderBy: { order: "desc" }
+            });
+            return tx.issue.create({
+                data: {
+                    boardId,
+                    title,
+                    description,
+                    order: lastIssue ? lastIssue.order + 1 : 0,
+                    reporterId: userId,
+                    columnId,
+                    dueDate,
+                    type: issueType,
+                    priority,
+                    ...(storyId && { storyId })
+                }
+            });
         });
         return issue;
 };
@@ -43,6 +54,7 @@ export const changeColumnService = async (boardId:string,userId:string,
     projectId:string,columnId: string,
     issueId: string,toColumnId: string,toOrder: number)=>{
     await prisma.$transaction(async (tx) => {
+        await lockColumns(tx, [columnId, toColumnId]);
         const column = await tx.column.findUnique({
             where:{
                 id:columnId
@@ -61,6 +73,7 @@ export const changeColumnService = async (boardId:string,userId:string,
             where: { id: issueId }
         });
         if (!issue) throw new Error("Issue not found");
+        if (issue.columnId !== columnId) throw new Error("Issue is not in the specified source column");
 
         // Enforce WIP limit when moving to a different column
         if (columnId !== toColumnId) {
@@ -80,10 +93,6 @@ export const changeColumnService = async (boardId:string,userId:string,
 
         if (issue.boardId !== boardId) {
             throw new Error("Issue does not belong to this project");
-        }
-
-        if (issue.boardId !==boardId) {
-            throw new Error("Issue is not in the specified source column");
         }
 
         const fromOrder = issue.order;

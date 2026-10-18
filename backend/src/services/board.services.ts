@@ -27,11 +27,11 @@ export const addColumnService = async (boardId:string, name:string,wipLimit:numb
         orderBy: { order: "desc" }
     })
     const newOrder = lastColumn ? lastColumn.order + 1 : 1
-    await prisma.column.create({
+    return await prisma.column.create({
         data:{
             boardId,
             name,
-            wipLimit,
+            wipLimit: Number(wipLimit) > 0 ? Number(wipLimit) : 10,
             order: newOrder
         }
     })
