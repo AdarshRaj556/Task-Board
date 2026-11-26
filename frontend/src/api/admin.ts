@@ -1,7 +1,6 @@
-import type { ProjectRole } from "../globalTypes"
 import { parseResponse } from "../utils/parseResponse";
 import { fetchWithAuth } from "./fetchWithAuth"
-export const addMemberToProject= async (emails:string[],role:ProjectRole,projectId:string)=>{
+export const addMemberToProject= async (emails:string[],role:string,projectId:string)=>{
     const res= await fetchWithAuth(`/api/admin/project/addMember/${projectId}/${role}`,{
         headers:{
             "Content-Type":"application/json"
@@ -29,4 +28,9 @@ export const createProject =async (projectName:string,description:string)=>{
     });
     const data= await parseResponse(res);
     return data;
+}
+
+export const changeMemberRole = async (projectId: string, userId: string, role: string) => {
+    const res = await fetchWithAuth(`/api/admin/assignRole/${projectId}/${userId}/${role}`, { method: "PATCH" });
+    return await parseResponse(res);
 }

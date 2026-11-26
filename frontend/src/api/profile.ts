@@ -34,7 +34,7 @@ export const editProfile = async (firstName: string,middleName: string,lastName:
 
 
 export const editPassword = async (oldPassword: string,newPassword: string) => {
-  const res = await fetchWithAuth("/api/profile/editPassword", {
+  const res = await fetchWithAuth("/api/profile/password", {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json"

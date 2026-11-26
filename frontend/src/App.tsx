@@ -1,24 +1,30 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Login from "../src/pages/Login";
-import Signup from "../src/pages/Signup";
-import Profile from "./pages/profile/profile";
-import EditProfile from "./pages/editProfile/EditProfile";
-import ProjectPage from "./pages/project/ProjectPage";
-import BoardPage from "./pages/board/BoardPage";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import type { ReactNode } from "react";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import Projects from "./pages/Projects";
+import EditProfile from "./pages/EditProfile";
+import ProjectPage from "./pages/ProjectPage";
+import BoardPage from "./pages/BoardPage";
 
-function App() {
-    return (
+// pages behind login. The real check happens on the server, this just avoids showing empty pages
+function Private({ children }: { children: ReactNode }) {
+  if (!localStorage.getItem("userId")) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+export default function App() {
+  return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        <Route path="/profile" element={<Profile/>}/>
-        <Route path="/profile/editProfile" element={<EditProfile/>}/>
-        <Route path="/project/:projectId" element={<ProjectPage/>}/>
-        <Route path="/project/:projectId/board/:boardId" element={<BoardPage/>}/>
+        <Route path="/projects" element={<Private><Projects /></Private>} />
+        <Route path="/profile" element={<Navigate to="/projects" replace />} />
+        <Route path="/profile/editProfile" element={<Private><EditProfile /></Private>} />
+        <Route path="/project/:projectId" element={<Private><ProjectPage /></Private>} />
+        <Route path="/project/:projectId/board/:boardId" element={<Private><BoardPage /></Private>} />
       </Routes>
     </BrowserRouter>
   );
 }
-
-export default App;
