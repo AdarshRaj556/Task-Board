@@ -17,6 +17,4 @@ app.use("/project/board",boardRouter);
 app.use("/project/board/issue",issueRouter);
 app.use("/project/board/comment/:projectId",commentRouter);
 app.use("/notifications",notificationRouter);
-app.listen(8080, () => {
-  console.log("server is listening at port 8080");
-});
+export { app };
