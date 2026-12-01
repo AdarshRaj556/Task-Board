@@ -1,5 +1,10 @@
 import { prisma } from "../prisma";
 
+// errors we throw on purpose, the controller answers these with 400
+class UserError extends Error {
+    isUserError = true;
+}
+
 export const createBoardService = async (projectId: string,name: string) => {
     const board = await prisma.board.create({
         data: {
@@ -31,7 +36,7 @@ export const addColumnService = async (boardId:string, name:string,wipLimit:numb
         data:{
             boardId,
             name,
-            wipLimit: Number(wipLimit) > 0 ? Number(wipLimit) : 10,
+            wipLimit: Number.isInteger(wipLimit) && wipLimit > 0 ? wipLimit : 10,
             order: newOrder
         }
     })
@@ -54,7 +59,10 @@ export const deleteColumnService = async (columnId: string, boardId: string) => 
         where: { id: columnId }
     });
     if (!column) {
-        throw new Error("Column not found");
+        throw new UserError("Column not found");
+    }
+    if (column.isFinal) {
+        throw new UserError("The final column cannot be deleted");
     }
     const deletedOrder = column.order;
     await prisma.$transaction([

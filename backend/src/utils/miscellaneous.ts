@@ -29,7 +29,7 @@ export function extractMentions(comment: string): string[] {
     while ((match = regex.exec(comment)) !== null) {
         const email = match[1];
         if (validateEmail(email)) {
-            mentions.push(email);
+            mentions.push(email.toLowerCase());
         }
     }
     return mentions;

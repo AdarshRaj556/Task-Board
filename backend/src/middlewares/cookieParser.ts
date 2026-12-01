@@ -1,42 +1,24 @@
-import  { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction } from "express";
 
+// reads the Cookie header into req.cookies; a broken cookie is skipped instead of crashing the request
 const cookieParser = (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const str = req.headers?.cookie;
-    const cookies: Record<string, string> = {};
-    if (!str) {
-      (req as any).cookies = cookies;
-      return next();
-    }
-    let key = "";
-    let value = "";
-    let flag = 0;
-    for (let i = 0; i < str.length; i++) {
-      if (str[i] === " ") continue;
-      if (str[i] === ";") {
+  const cookies: Record<string, string> = {};
+  const header = req.headers?.cookie;
+  if (header) {
+    for (const part of header.split(";")) {
+      const eq = part.indexOf("=");
+      if (eq === -1) continue;
+      const key = part.slice(0, eq).trim();
+      const value = part.slice(eq + 1).trim();
+      try {
         cookies[key] = decodeURIComponent(value);
-        key = "";
-        value = "";
-        flag = 0;
-        continue;
-      }
-      if (str[i] === "=") {
-        flag = 1;
-        continue;
-      }
-      if (flag === 0) {
-        key += str[i];
-      } else {
-        value += str[i];
+      } catch {
+        // ignore cookies that are not valid url encoding
       }
     }
-    if (key.length !== 0) {
-      cookies[key] = decodeURIComponent(value);
-    }
-    (req as any).cookies = cookies;
-    next();
-   }catch (err) {
-    next(err);
-   }
+  }
+  (req as any).cookies = cookies;
+  next();
 };
+
 export { cookieParser };

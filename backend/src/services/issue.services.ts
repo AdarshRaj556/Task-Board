@@ -27,6 +27,11 @@ export const addIssueService = async (boardId:string,title: string,description: 
         }
         const issue = await prisma.$transaction(async (tx) => {
             await lockColumns(tx, [columnId]);
+            const column = await tx.column.findUnique({ where: { id: columnId } });
+            const inColumn = await tx.issue.count({ where: { columnId } });
+            if (column && inColumn >= column.wipLimit) {
+                throw new Error(`WIP limit reached for column "${column.name}" (max ${column.wipLimit})`);
+            }
             const lastIssue = await tx.issue.findFirst({
                 where: { columnId },
                 orderBy: { order: "desc" }
@@ -196,11 +201,9 @@ export const assignIssueService = async (projectId:string,actor:User,assigneeId:
         if(!issue) throw new Error("Issue is not present");
         await isProjectMember(tx,assigneeId,projectId);
 
-        if (issue.assigneeId && issue.assigneeId !== assigneeId) {
-            const previousAssigned = issue.assignee ? makeUsername(issue.assignee): "Unknown";
-            const newAssigned = makeUsername(assignee);
-            await auditLog(tx,previousAssigned,newAssigned,issueId,AuditType.ASSIGNEE_CHANGED);
-        }
+        if (issue.assigneeId === assigneeId) return;   // already assigned to this person
+        const previousAssigned = issue.assignee ? makeUsername(issue.assignee) : "Unassigned";
+        await auditLog(tx,previousAssigned,makeUsername(assignee),issueId,AuditType.ASSIGNEE_CHANGED);
         await tx.issue.update({
             where:{
                 id:issueId

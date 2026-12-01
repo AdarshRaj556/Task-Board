@@ -3,7 +3,14 @@ import { prisma } from "../prisma";
 import { AuditType, User } from "../../generated/prisma/client";
 import { auditLog } from "../utils/auditLog";
 import { extractMentions } from "../utils/miscellaneous";
-export const postCommentService= async (user: User, comment:string, issueId:string)=>{
+import { LIMITS } from "../utils/validate";
+export const postCommentService= async (user: User, comment:unknown, issueId:string)=>{
+    if (typeof comment !== "string") {
+        throw new Error("comment must be text");
+    }
+    if (comment.length > LIMITS.comment) {
+        throw new Error(`comment can be at most ${LIMITS.comment} characters`);
+    }
     const stripped = comment.replace(/<[^>]*>/g, "").trim();
     if(!stripped){
         throw new Error("comment should not be empty");
@@ -11,7 +18,8 @@ export const postCommentService= async (user: User, comment:string, issueId:stri
     const issue= await prisma.issue.findUnique({
         where:{
             id:issueId
-        }
+        },
+        include:{ board: true }
     })
     if(!issue) throw new Error("Issue must exist to comment");
     await prisma.$transaction( async (tx)=>{
@@ -27,8 +35,10 @@ export const postCommentService= async (user: User, comment:string, issueId:stri
         let mentionedUsers: User[] = [];
         if (mentionedEmails.length > 0) {
             mentionedUsers = await tx.user.findMany({
+                // only people who are in this project can be mentioned
                 where: {
-                    email: { in: mentionedEmails }
+                    email: { in: mentionedEmails },
+                    memberships: { some: { projectId: issue.board.projectId } }
                 }
             });
         }

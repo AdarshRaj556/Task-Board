@@ -1,11 +1,9 @@
 import {Request} from 'express'
 
-
 export function validateEmail(email: string): boolean {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
 }
-
 
 export function isStrongPassword(password: string): boolean {
     if (typeof password !== "string"){
@@ -13,6 +11,9 @@ export function isStrongPassword(password: string): boolean {
     }
     if (password.length < 8){
         throw new Error("Enter atleast 8 character");
+    }
+    if (password.length > 72){
+        throw new Error("password can be at most 72 characters");
     }
     if (!/[A-Z]/.test(password)){
         throw new Error("password include capital letter");
@@ -29,13 +30,21 @@ export function isStrongPassword(password: string): boolean {
     return true;
 }
 
+const validName = (n: unknown) => typeof n === "string" && n.trim().length >= 2 && n.trim().length <= 50;
+
+const validOptionalName = (n: unknown) => typeof n === "string" && n.trim().length <= 50;
 
 const validateSignup=(req:Request)=>{
-    const {firstName ,email,password}=req.body;
-    if (typeof firstName !== "string" || firstName.trim().length<2){
-        throw new Error("First name must be at least 2 characters");
+    const {firstName, middleName, lastName, email, password}=req.body ?? {};
+    if (!validName(firstName)){
+        throw new Error("First name must be 2 to 50 characters");
     }
-    if (!validateEmail(email)){
+    for (const optional of [middleName, lastName]) {
+        if (optional !== undefined && optional !== null && optional !== "" && !validOptionalName(optional)) {
+            throw new Error("Middle and last name can be at most 50 characters");
+        }
+    }
+    if (typeof email !== "string" || !validateEmail(email.trim())){
         throw new Error("not valid email");
     }
     isStrongPassword(password);

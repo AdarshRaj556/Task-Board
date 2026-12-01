@@ -2,6 +2,7 @@ import express  from "express";
 import { Response } from "express";
 import { userAuth } from "../middlewares/userAuth";
 import { adminAuth } from "../middlewares/adminAuth";
+import { cleanText, LIMITS } from "../utils/validate";
 import {prisma} from "../prisma";
 const adminRouter=express.Router();
 import { AuthRequest } from "../types/authRequest";
@@ -17,10 +18,14 @@ function roleError(role: string, actor: User): string | null {
 
 adminRouter.post("/admin/createProject",userAuth,adminAuth,async (req:AuthRequest,res:Response)=>{
     try{
-        const {name,description}=req.body;
+        const name = cleanText(req.body?.name);
+        const description = cleanText(req.body?.description);
         const user=req.user!;
         if (!name || !description) {
-            return res.status(400).json({ message: "Missing fields" });
+            return res.status(400).json({ message: "Name and description are required" });
+        }
+        if (name.length > LIMITS.name || description.length > LIMITS.description) {
+            return res.status(400).json({ message: "Name or description is too long" });
         }
         const project=await prisma.project.create({
             data:{
@@ -56,9 +61,11 @@ adminRouter.post("/admin/project/addMember/:projectId/:role",userAuth,async (req
       const  projectId  = req.params.projectId as string;
       const userId=req.user!.id;
       const role=req.params.role as ProjectRole;
-      const allEmails: string[] = (req.body?.emails || [])
-            .map((email: string) => email?.trim().toLowerCase())
-            .filter((email: string) => email);
+      const rawEmails = req.body?.emails;
+      if (!Array.isArray(rawEmails) || !rawEmails.every(e => typeof e === "string")) {
+        return res.status(400).json({ message: "emails must be a list of email addresses" });
+      }
+      const allEmails: string[] = [...new Set(rawEmails.map((email: string) => email.trim().toLowerCase()).filter(Boolean))] as string[];
       const userRole=await prisma.projectMember.findUnique({
         where:{
             userId_projectId:{

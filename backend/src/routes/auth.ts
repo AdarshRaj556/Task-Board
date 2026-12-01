@@ -21,9 +21,9 @@ authRouter.post("/signup", async (req:Request, res:Response) => {
         const lowerEmail=email.trim().toLowerCase();
         const user = await prisma.user.create({
             data: {
-                firstName,
-                middleName,
-                lastName,
+                firstName: firstName.trim(),
+                middleName: middleName?.trim() || "",
+                lastName: lastName?.trim() || "",
                 email:lowerEmail,
                 password: passwordHash,
                 avatarUrl:finalAvatarUrl,
@@ -49,17 +49,20 @@ authRouter.post("/signup", async (req:Request, res:Response) => {
 
 authRouter.post("/login", async (req:Request, res:Response) => {
   try {
+    if (typeof req.body?.email !== "string" || typeof req.body?.password !== "string") {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
     const email = req.body.email.trim().toLowerCase();
     const password = req.body.password;
     const user = await prisma.user.findUnique({
       where: { email }
     });
     if (!user) {
-      return res.status(401).json({ message: "User not found" });
+      return res.status(401).json({ message: "Invalid email or password" });
     }
     const isValidPassword = await bcrypt.compare(password,user.password);
     if (!isValidPassword) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      return res.status(401).json({ message: "Invalid email or password" });
     }
     const token = jwt.sign({ userId: user.id },process.env.JWT_SECRET_KEYS as string,{ expiresIn: "15m" });
     const refreshToken=jwt.sign({userId:user.id},process.env.JWT_REFRESH_KEYS as string,{expiresIn:"7d"});

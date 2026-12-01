@@ -6,6 +6,7 @@ import { postComment } from '../controllers/comment.controller';
 import { AuthRequest } from '../types/authRequest';
 import { Response } from 'express';
 import { prisma } from '../prisma';
+import { LIMITS } from '../utils/validate';
 import { AuditType } from '../../generated/prisma/enums';
 const strip = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -32,7 +33,8 @@ commentRouter.patch("/:boardId/:issueId/:commentId", userAuth, projectWriterAuth
     try {
         const { commentId } = req.params;
         const { comment } = req.body;
-        if (!comment?.trim()) return res.status(400).json({ message: "Comment cannot be empty" });
+        if (typeof comment !== "string" || !comment.trim()) return res.status(400).json({ message: "Comment cannot be empty" });
+        if (comment.length > LIMITS.comment) return res.status(400).json({ message: `Comment can be at most ${LIMITS.comment} characters` });
 
         const existing = await prisma.comment.findUnique({ where: { id: commentId as string } });
         if (!existing) return res.status(404).json({ message: "Comment not found" });

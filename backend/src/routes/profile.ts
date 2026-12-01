@@ -2,6 +2,7 @@ import { userAuth } from "../middlewares/userAuth";
 import  express  from "express";
 import { sanitizeUser } from "../utils/sanitizeUser";
 import bcrypt from 'bcrypt';
+import { isStrongPassword } from "../utils/validateSignup";
 import { isEditabel } from "../utils/validateEditable";
 import {prisma} from "../prisma";
 import { Response } from "express";
@@ -11,7 +12,11 @@ import { User} from "../../generated/prisma/client";
 import cloudinary from "../config/cloudinary";
 import fs from "fs";
 import multer from "multer";
-const upload = multer({ dest: "uploads/" });
+const upload = multer({
+    dest: "uploads/",
+    limits: { fileSize: 2 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith("image/")),
+});
 profileRouter.get("/profile", userAuth,async (req:AuthRequest,res:Response)=>{
     try{
         const user=req.user!;
@@ -34,10 +39,24 @@ profileRouter.patch("/profile/edit",userAuth, async (req:AuthRequest,res:Respons
                 message:"Can't be editted"
             })
         }
+        const { firstName, middleName, lastName } = req.body;
+        const nameOk = (n: unknown) => typeof n === "string" && n.trim().length >= 2 && n.trim().length <= 50;
+        if (firstName !== undefined && !nameOk(firstName)) {
+            return res.status(400).json({ message: "First name must be 2 to 50 characters" });
+        }
+        for (const n of [middleName, lastName]) {
+            if (n !== undefined && (typeof n !== "string" || n.trim().length > 50)) {
+                return res.status(400).json({ message: "Middle and last name can be at most 50 characters" });
+            }
+        }
         const user=req.user!;
         await prisma.user.update({
             where:{id:user.id},
-            data:req.body
+            data:{
+                ...(firstName !== undefined && { firstName: firstName.trim() }),
+                ...(middleName !== undefined && { middleName: middleName.trim() }),
+                ...(lastName !== undefined && { lastName: lastName.trim() }),
+            }
         })
         res.json({
             message:"Profile Updated Successfully"
@@ -58,7 +77,7 @@ profileRouter.post("/profile/avatar",userAuth, upload.single("avatar"),async (re
         }
         if (!req.file) {
             return res.status(400).json({
-                message: "No file uploaded"
+                message: "Please choose an image file (max 2 MB)"
             });
         }
         const user=req.user!;
@@ -74,7 +93,6 @@ profileRouter.post("/profile/avatar",userAuth, upload.single("avatar"),async (re
                 avatarUrl: result.secure_url
             }
         });
-        fs.unlinkSync(file.path);
         res.json({
             message:"Uploaded",
             avatarUrl:result.secure_url
@@ -83,13 +101,16 @@ profileRouter.post("/profile/avatar",userAuth, upload.single("avatar"),async (re
         res.status(500).json({
             message:"Upload failed"
         })
+    } finally {
+        // the temp file is not needed whether the upload worked or not
+        if (req.file) fs.unlink(req.file.path, () => {});
     }
 })
 profileRouter.patch("/profile/password",userAuth,async (req:AuthRequest,res:Response)=>{
     try{
         const {oldPassword,newPassword}=req.body;
         const user=req.user!;
-        if(!oldPassword || !newPassword){
+        if(typeof oldPassword !== "string" || typeof newPassword !== "string" || !oldPassword || !newPassword){
             return res.status(400).json({
                 message:"Both passwords are required"
             });
@@ -99,6 +120,11 @@ profileRouter.patch("/profile/password",userAuth,async (req:AuthRequest,res:Resp
             return res.status(400).json({
                 message:"old password is incorrect"
             })
+        }
+        try {
+            isStrongPassword(newPassword);
+        } catch (e: any) {
+            return res.status(400).json({ message: e.message });
         }
         const passwordHash=await bcrypt.hash(newPassword,10);
         await prisma.user.update({

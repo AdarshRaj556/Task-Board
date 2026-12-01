@@ -3,35 +3,57 @@ import { Response } from "express";
 import { addIssueService ,changeColumnService,assignIssueService, editIssueService, deleteIssueService, getIssueActivityService } from "../services/issue.services";
 import { IssueType ,PriorityType} from "../../generated/prisma/enums";
 import { User } from "../../generated/prisma/client";
+import { cleanText, isText, parseDate, LIMITS } from "../utils/validate";
+// checks the fields shared by create and edit; returns an error text or null
+function checkIssueFields(body: any, creating: boolean): string | null {
+    const { title, description, priority, type, dueDate } = body ?? {};
+    if (creating || title !== undefined) {
+        if (!cleanText(title)) return "Title is required";
+        if (title.trim().length > LIMITS.title) return `Title can be at most ${LIMITS.title} characters`;
+    }
+    if (description !== undefined && description !== null) {
+        if (!isText(description)) return "Description must be text";
+        if (description.length > LIMITS.description) return `Description can be at most ${LIMITS.description} characters`;
+    }
+    if (priority !== undefined && !Object.values(PriorityType).includes(priority)) return "Invalid priority";
+    if (type !== undefined && !Object.values(IssueType).includes(type)) return "Invalid type";
+    const date = parseDate(dueDate);
+    if (date && isNaN(date.getTime())) return "Invalid due date";
+    return null;
+}
+
 export const addIssue= async (req:AuthRequest,res:Response)=>{
     try{
-        if (typeof req.body.title !== "string" || !req.body.title.trim()) {
-            return res.status(400).json({ message: "Title is required" });
-        }
+        const problem = checkIssueFields(req.body, true);
+        if (problem) return res.status(400).json({ message: problem });
         const issue= await addIssueService(
             req.params.boardId as string,
-            req.body.title as string,
+            req.body.title.trim(),
             (req.body.description ?? "") as string,
             req.body?.storyId || null,
             req.user!.id as string,
             req.params.columnId as string,
             (req.body.type as IssueType) || IssueType.TASK,
             (req.body.priority as PriorityType) || PriorityType.MEDIUM,
-            req.body?.dueDate ? new Date(req.body.dueDate) : null,     
+            (parseDate(req.body?.dueDate) as Date | null) ?? null,
         )
         return res.status(201).json({
             message: "Issue Created Successfully",
             data: issue
         });
-    }catch(err){
-        return res.status(500).json({
-            message:"Internal Server Error"
+    }catch(err: any){
+        return res.status(400).json({
+            message: err.message || "Could not create issue"
         })
     }
 }
 
 export const changeColumn= async (req:AuthRequest,res:Response)=>{
     try{
+        const { fromColumnId, toOrder } = req.body ?? {};
+        if (typeof fromColumnId !== "string" || typeof toOrder !== "number" || !Number.isFinite(toOrder)) {
+            return res.status(400).json({ message: "fromColumnId and a numeric toOrder are required" });
+        }
         const changeColumn= await changeColumnService(
             req.params.boardId as string,
             req.user!.id as string,
@@ -75,18 +97,14 @@ export const assignIssue= async (req:AuthRequest,res:Response)=>{
 
 export const editIssue = async (req: AuthRequest, res: Response) => {
     try {
+        const problem = checkIssueFields(req.body, false);
+        if (problem) return res.status(400).json({ message: problem });
         const { title, description, priority, dueDate } = req.body;
-        if (title !== undefined && !String(title).trim()) {
-            return res.status(400).json({ message: "Title cannot be empty" });
-        }
-        if (priority !== undefined && !Object.values(PriorityType).includes(priority)) {
-            return res.status(400).json({ message: "Invalid priority" });
-        }
         const issue = await editIssueService(req.params.issueId as string, {
-            ...(title !== undefined && { title }),
-            ...(description !== undefined && { description }),
+            ...(title !== undefined && { title: title.trim() }),
+            ...(description !== undefined && { description: description ?? "" }),
             ...(priority !== undefined && { priority: priority as PriorityType }),
-            ...(dueDate !== undefined && { dueDate: dueDate ? new Date(dueDate) : null }),
+            ...(dueDate !== undefined && { dueDate: parseDate(dueDate) as Date | null }),
         });
         return res.status(200).json({ message: "Issue updated", data: issue });
     } catch (err: any) {
