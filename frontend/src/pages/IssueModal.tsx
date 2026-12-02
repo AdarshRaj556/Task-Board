@@ -33,6 +33,7 @@ export default function IssueModal({ issue, columns, columnName, members, projec
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [error, setError] = useState("");
+  const [posting, setPosting] = useState(false);
 
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
@@ -72,14 +73,21 @@ export default function IssueModal({ issue, columns, columnName, members, projec
       () => setEditing(false)
     );
 
+  const cancelEdit = () => {
+    setForm({ title: issue.title, description: issue.description, priority: issue.priority, dueDate: issue.dueDate ? issue.dueDate.slice(0, 10) : "" });
+    setEditing(false);
+  };
+
   const handleDelete = () => {
     if (confirm("Delete this issue?")) run(() => deleteIssue(projectId, boardId, issue.id), onClose);
   };
 
-  const handlePost = (e: React.FormEvent) => {
+  const handlePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newComment.trim()) return;
-    run(() => postComment(projectId, boardId, issue.id, newComment.trim()), () => { setNewComment(""); loadComments(); });
+    if (!newComment.trim() || posting) return;
+    setPosting(true);
+    await run(() => postComment(projectId, boardId, issue.id, newComment.trim()), () => { setNewComment(""); loadComments(); });
+    setPosting(false);
   };
 
   const handleSaveComment = (id: string) =>
@@ -102,7 +110,7 @@ export default function IssueModal({ issue, columns, columnName, members, projec
             {editor && !editing && <button onClick={() => setEditing(true)}>Edit</button>}
             {editor && !editing && <button className="danger" onClick={handleDelete}>Delete</button>}
             {editing && <button className="primary" onClick={handleSave}>Save</button>}
-            {editing && <button onClick={() => setEditing(false)}>Cancel</button>}
+            {editing && <button onClick={cancelEdit}>Cancel</button>}
             <button onClick={onClose}>Close</button>
           </div>
         </div>
@@ -148,7 +156,7 @@ export default function IssueModal({ issue, columns, columnName, members, projec
                 {editing ? (
                   <input type="date" value={form.dueDate} onChange={e => setForm({ ...form, dueDate: e.target.value })} />
                 ) : (
-                  issue.dueDate ? new Date(issue.dueDate).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "None"
+                  issue.dueDate ? new Date(issue.dueDate).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "UTC" }) : "None"
                 )}
               </div>
               <div>
@@ -167,7 +175,7 @@ export default function IssueModal({ issue, columns, columnName, members, projec
                 <div className="label">Assignee</div>
                 {editor ? (
                   <select value={issue.assigneeId ?? ""} onChange={e => e.target.value && run(() => assignIssue(projectId, issue.id, e.target.value))}>
-                    <option value="">Unassigned</option>
+                    <option value="" disabled>Unassigned</option>
                     {members.map(m => <option key={m.userId} value={m.userId}>{fullName(m.user)}</option>)}
                   </select>
                 ) : (
@@ -202,7 +210,7 @@ export default function IssueModal({ issue, columns, columnName, members, projec
             {editor && (
               <form onSubmit={handlePost} style={{ marginTop: 12 }}>
                 <textarea placeholder="Write a comment. Use @email to mention someone." value={newComment} onChange={e => setNewComment(e.target.value)} />
-                <button className="primary" type="submit" style={{ marginTop: 6 }}>Post comment</button>
+                <button className="primary" type="submit" style={{ marginTop: 6 }} disabled={posting || !newComment.trim()}>{posting ? "Posting..." : "Post comment"}</button>
               </form>
             )}
           </>

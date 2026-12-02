@@ -1,14 +1,20 @@
 import { errorMessage } from "../utils/helpers";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import { editProfile, editPassword, uploadAvatar } from "../api/profile";
+import { editProfile, editPassword, uploadAvatar, getUserProfile } from "../api/profile";
 
 export default function EditProfile() {
   const [names, setNames] = useState({ firstName: "", middleName: "", lastName: "" });
   const [passwords, setPasswords] = useState({ oldPassword: "", newPassword: "" });
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    getUserProfile()
+      .then(u => setNames({ firstName: u.firstName ?? "", middleName: u.middleName ?? "", lastName: u.lastName ?? "" }))
+      .catch(() => {});
+  }, []);
   const [error, setError] = useState("");
 
   // every form goes through here so success/error messages work the same way
@@ -43,7 +49,7 @@ export default function EditProfile() {
         <form className="card" style={{ marginTop: 14 }} onSubmit={e => { e.preventDefault(); run(() => editPassword(passwords.oldPassword, passwords.newPassword), "Password changed"); }}>
           <h3 style={{ marginBottom: 10 }}>Password</h3>
           <div className="field"><input type="password" placeholder="Current password" value={passwords.oldPassword} onChange={e => setPasswords({ ...passwords, oldPassword: e.target.value })} required /></div>
-          <div className="field"><input type="password" placeholder="New password" value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} required /></div>
+          <div className="field"><input type="password" placeholder="New password (8+ chars, upper, lower, digit, one of @$!%*?&)" value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} required /></div>
           <button className="primary" type="submit">Change password</button>
         </form>
 

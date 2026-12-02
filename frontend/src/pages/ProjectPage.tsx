@@ -22,13 +22,14 @@ export default function ProjectPage() {
   const [newRole, setNewRole] = useState("MEMBER");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   const loadMembers = () => getProjectMembers(projectId!).then(setMembers).catch(console.error);
 
   useEffect(() => {
     if (!projectId) return;
     getUserProfile().then(setMe).catch(console.error);
-    getBoards(projectId).then(setBoards).catch(err => setError(errorMessage(err)));
+    getBoards(projectId).then(setBoards).catch(err => setError(errorMessage(err))).finally(() => setLoaded(true));
     loadMembers();
   }, [projectId]);
 
@@ -68,6 +69,19 @@ export default function ProjectPage() {
     }
   };
 
+  // not a member (or project does not exist): nothing else on the page would work
+  if (loaded && error && !project) {
+    return (
+      <>
+        <Navbar />
+        <div className="page">
+          <div className="error">{error}</div>
+          <Link to="/projects">Back to your projects</Link>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <Navbar />
@@ -85,7 +99,7 @@ export default function ProjectPage() {
             <button className="primary" type="submit">Create board</button>
           </form>
         )}
-        {boards.length === 0 && <p className="muted">No boards yet.</p>}
+        {loaded && boards.length === 0 && !error && <p className="muted">No boards yet.</p>}
         <div className="grid">
           {boards.map(b => (
             <Link key={b.id} to={`/project/${projectId}/board/${b.id}`} className="card">
@@ -107,6 +121,7 @@ export default function ProjectPage() {
             <button className="primary" type="submit">Add</button>
           </form>
         )}
+        <div className="table-wrap">
         <table>
           <thead>
             <tr><th>Name</th><th>Email</th><th>Role</th></tr>
@@ -131,6 +146,7 @@ export default function ProjectPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </>
   );

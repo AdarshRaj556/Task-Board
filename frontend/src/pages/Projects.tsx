@@ -14,8 +14,13 @@ export default function Projects() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
-  const load = () => getUserProject().then(setProjects).catch(console.error);
+  const load = () =>
+    getUserProject()
+      .then(setProjects)
+      .catch(err => setError(errorMessage(err)))
+      .finally(() => setLoaded(true));
 
   useEffect(() => {
     getUserProfile().then(setUser).catch(console.error);
@@ -55,22 +60,26 @@ export default function Projects() {
           <form className="card" style={{ marginBottom: 16 }} onSubmit={handleCreate}>
             {error && <div className="error">{error}</div>}
             <div className="field">
-              <label>Name</label>
-              <input value={name} onChange={e => setName(e.target.value)} required />
+              <label htmlFor="project-name">Name</label>
+              <input id="project-name" value={name} onChange={e => setName(e.target.value)} required />
             </div>
             <div className="field">
-              <label>Description</label>
-              <textarea value={description} onChange={e => setDescription(e.target.value)} required />
+              <label htmlFor="project-description">Description</label>
+              <textarea id="project-description" value={description} onChange={e => setDescription(e.target.value)} required />
             </div>
             <button className="primary" type="submit">Create project</button>
           </form>
         )}
 
+        {error && !showForm && <div className="error">{error}</div>}
+
         <div className="form-row">
           <input placeholder="Search projects" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
 
-        {shown.length === 0 ? (
+        {!loaded ? (
+          <p className="muted">Loading...</p>
+        ) : shown.length === 0 ? (
           <p className="muted">
             {projects.length === 0 ? "You are not in any project yet. Ask an admin to add you." : "No project matches your search."}
           </p>

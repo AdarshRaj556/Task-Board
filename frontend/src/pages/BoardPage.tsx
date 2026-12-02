@@ -29,6 +29,7 @@ export default function BoardPage() {
 
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const renameDone = useRef(false);   // set when Enter / Escape already handled the rename
 
   const dragging = useRef<{ issueId: string; fromColumnId: string } | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
@@ -45,13 +46,18 @@ export default function BoardPage() {
   }, [projectId, boardId]);
 
   // run an api call, reload the board afterwards and show any error
+  const busy = useRef(false);
   const act = async (fn: () => Promise<unknown>) => {
+    if (busy.current) return;   // ignore double clicks while a request is running
+    busy.current = true;
     setError("");
     try {
       await fn();
       await load();
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -85,13 +91,14 @@ export default function BoardPage() {
     }
   };
 
-  const handleDrop = (toColumnId: string) => {
+  // toOrder is the position in the column; dropping on empty space uses a big number = bottom
+  const handleDrop = (toColumnId: string, toOrder = 999) => {
     const drag = dragging.current;
     dragging.current = null;
     setOverColumn(null);
-    if (!drag || drag.fromColumnId === toColumnId) return;
-    // a big order number means "put it at the bottom"
-    act(() => moveIssue(projectId!, boardId!, drag.fromColumnId, toColumnId, drag.issueId, 999));
+    if (!drag) return;
+    if (drag.fromColumnId === toColumnId && toOrder === 999) return;
+    act(() => moveIssue(projectId!, boardId!, drag.fromColumnId, toColumnId, drag.issueId, toOrder));
   };
 
   if (!board) {
@@ -139,8 +146,14 @@ export default function BoardPage() {
                     autoFocus
                     value={renameValue}
                     onChange={e => setRenameValue(e.target.value)}
-                    onBlur={() => handleRename(col.id)}
-                    onKeyDown={e => e.key === "Enter" && handleRename(col.id)}
+                    onBlur={() => {
+                      if (renameDone.current) renameDone.current = false;
+                      else handleRename(col.id);
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") { renameDone.current = true; handleRename(col.id); }
+                      if (e.key === "Escape") { renameDone.current = true; setRenaming(null); }
+                    }}
                   />
                 ) : (
                   <span
@@ -160,12 +173,13 @@ export default function BoardPage() {
                 </span>
               </div>
 
-              {col.issues.map(issue => (
+              {col.issues.map((issue, index) => (
                 <div
                   key={issue.id}
                   className="issue"
                   draggable={editor}
                   onDragStart={() => { dragging.current = { issueId: issue.id, fromColumnId: col.id }; }}
+                  onDrop={e => { e.stopPropagation(); handleDrop(col.id, index); }}
                   onClick={() => setOpenIssueId(issue.id)}
                 >
                   <div>{issue.title}</div>

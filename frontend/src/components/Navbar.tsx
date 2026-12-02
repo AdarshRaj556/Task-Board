@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getUserProfile, logout } from "../api/profile";
 import { getNotifications, markAsRead, markAllAsRead } from "../api/notification";
@@ -10,6 +10,22 @@ export default function Navbar() {
   const [user, setUser] = useState<User | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState<"" | "bell" | "menu">("");
+  const box = useRef<HTMLDivElement>(null);
+
+  // close the dropdown when clicking somewhere else or pressing Escape
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen("");
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen("");
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   useEffect(() => {
     getUserProfile().then(setUser).catch(() => {});
@@ -45,13 +61,13 @@ export default function Navbar() {
       <Link to="/projects" className="brand">TaskBoard</Link>
 
       {user && (
-        <div className="right">
+        <div className="right" ref={box}>
           <button onClick={() => setOpen(open === "bell" ? "" : "bell")}>
             Notifications{unread > 0 && <span className="count">{unread}</span>}
           </button>
 
           <button className="avatar-btn" onClick={() => setOpen(open === "menu" ? "" : "menu")}>
-            <img className="avatar" src={user.avatarUrl ?? ""} alt={user.firstName} />
+            <img className="avatar" src={user.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.firstName)}`} alt={user.firstName} />
           </button>
 
           {open === "bell" && (
@@ -73,7 +89,7 @@ export default function Navbar() {
           {open === "menu" && (
             <div className="dropdown menu">
               <div className="item muted small">{user.email}</div>
-              <Link to="/profile/editProfile" className="item">Edit profile</Link>
+              <Link to="/profile/editProfile" className="item" onClick={() => setOpen("")}>Edit profile</Link>
               <div className="item" onClick={handleLogout}>Log out</div>
             </div>
           )}
