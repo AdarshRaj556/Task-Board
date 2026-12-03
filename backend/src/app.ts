@@ -1,6 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import { cookieParser } from './middlewares/cookieParser';
 const app = express();
+app.set("trust proxy", 1); // behind Render / Vercel
 app.use(express.json());
 app.use(cookieParser);
 

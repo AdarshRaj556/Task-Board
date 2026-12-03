@@ -10,6 +10,10 @@ interface JwtPayload {
 }
 const authRouter=express.Router();
 
+// on the live site the cookies must only travel over https
+const cookieOptions={httpOnly: true,sameSite: "lax" as const,secure: process.env.COOKIE_SECURE==="true"};
+
+
 
 authRouter.post("/signup", async (req:Request, res:Response) => {
     try {
@@ -70,8 +74,8 @@ authRouter.post("/login", async (req:Request, res:Response) => {
         where: { id: user.id },
         data: { refreshToken }
     });
-    res.cookie("token",token,{httpOnly: true,sameSite: "lax",expires: new Date(Date.now()+ 60*15*1000)});
-    res.cookie("refreshToken", refreshToken, {httpOnly: true,sameSite: "lax",expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)});
+    res.cookie("token",token,{...cookieOptions,expires: new Date(Date.now()+ 60*15*1000)});
+    res.cookie("refreshToken", refreshToken, {...cookieOptions,expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)});
     const safeUser=sanitizeUser(user);
     return res.status(200).json({
       message: "Login successful",
@@ -103,7 +107,7 @@ authRouter.post("/refresh", async (req:Request, res:Response) => {
       });
     }
     const newAccessToken = jwt.sign({ userId: user.id },process.env.JWT_SECRET_KEYS as string,{ expiresIn: "15m" });
-    res.cookie("token", newAccessToken, {httpOnly: true,expires: new Date(Date.now() + 15 * 60 * 1000)});
+    res.cookie("token", newAccessToken, {...cookieOptions,expires: new Date(Date.now() + 15 * 60 * 1000)});
     return res.json({
       message: "Access token refreshed"
     });
@@ -124,8 +128,8 @@ authRouter.post("/logout",async (req:Request,res:Response)=>{
                 data:{refreshToken:null}
             });
         }
-        res.clearCookie("token");
-        res.clearCookie("refreshToken");
+        res.clearCookie("token",cookieOptions);
+        res.clearCookie("refreshToken",cookieOptions);
         return res.json({
             message:"logged out successfully"
         });
