@@ -11,7 +11,7 @@ You need Node 18+ and Docker (for the database).
 
 ```bash
 # 1. database
-docker compose up -d            # postgres on localhost:5434
+docker compose up -d            # postgres on localhost:5434 (needs Docker running)
 
 # 2. backend
 cd backend
@@ -33,9 +33,13 @@ Demo logins after seeding (password `Demo@1234`): `admin@demo.com`, `dev@demo.co
 
 ```bash
 cd backend
-docker exec <db container> psql -U postgres -c "create database taskboard_test"   # once
-npm test          # 51 api tests against taskboard_test
-npm run load      # request rate / latency for the main endpoints (run the seed first)
+docker compose exec db psql -U postgres -c "create database taskboard_test"   # once
+npm test          # 84 api tests against taskboard_test
+npm run coverage  # same tests plus a coverage summary
+npm run load      # request rate / latency (run the seed first)
+
+cd ../frontend
+npm test          # 56 UI tests (jsdom, mocked api)
 ```
 
 ## Who can do what
