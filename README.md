@@ -3,7 +3,12 @@
 A small Jira-style project tracker. Projects have boards, boards have columns, columns hold issues.
 Issues can be dragged between columns, assigned, commented on, and every change is logged.
 
+**Live demo:** https://task-board-47fn.vercel.app
+(log in with `admin@demo.com` / `Demo@1234`; the API is on a free plan, so the first request can take about 30 seconds)
+
 **Stack:** React + TypeScript + Vite, Node + Express + TypeScript, Prisma, PostgreSQL.
+
+**Hosting:** frontend on Vercel, API on Render, database on Neon. Vercel forwards `/api/*` to the API, so the browser only talks to one domain and the login cookies work.
 
 ## Run it
 
@@ -40,6 +45,18 @@ npm run load      # request rate / latency (run the seed first)
 
 cd ../frontend
 npm test          # 56 UI tests (jsdom, mocked api)
+```
+
+## Browser test
+
+`e2e/` has a Playwright script that signs up new users and clicks through the main flows in a visible browser.
+It runs against the live site by default.
+
+```bash
+cd e2e
+npm install
+npx playwright install chromium
+npm test                                  # or BASE_URL=http://localhost:5173 npm test
 ```
 
 ## Who can do what
