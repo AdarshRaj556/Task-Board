@@ -23,3 +23,4 @@ backend/generated/
 # OS
 .DS_Store
 .neon
+e2e/screenshots/
